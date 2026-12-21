@@ -1,0 +1,1 @@
+There are n buildings numbered 0 through n−1. Each pair in paths describes a two-way walkway of equal length. Return the minimum number of walkways from start to end, or −1 if no route exists. Staying at your starting building takes zero steps.

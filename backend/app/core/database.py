@@ -47,6 +47,7 @@ async_session_factory = AsyncSessionLocal
 # Columns added after their table was first created. `create_all` never alters an
 # existing table, so these are applied additively on startup.
 _ADDITIVE_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "practice_submissions": [("verified", "BOOLEAN NOT NULL DEFAULT {false}")],
     "users": [("is_verified", "BOOLEAN NOT NULL DEFAULT {false}")],
     "quiz_questions": [
         ("question_type", "VARCHAR(50) NOT NULL DEFAULT 'multiple_choice'"),

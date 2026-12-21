@@ -110,11 +110,11 @@ async def test_masteries_requires_authentication(async_client: AsyncClient) -> N
 
 
 def test_curated_fallback_questions_are_copies_not_shared_state() -> None:
-    from app.services.quiz_service import CURATED_BENCHMARKS, quiz_service
+    from app.services.quiz_service import quiz_service
 
     questions = quiz_service._get_curated_fallback_questions("Calculus", 7)
     questions[0]["source_reference"] = "mutated"
-    assert "source_reference" not in CURATED_BENCHMARKS["mathematics"][0]
+    assert all(q["source_reference"] != "mutated" for q in quiz_service._get_curated_fallback_questions("Calculus", 10))
     assert len(questions) == 7
 
 

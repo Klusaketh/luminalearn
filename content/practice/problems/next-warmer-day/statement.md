@@ -1,0 +1,1 @@
+Given daily integer temperatures, return the number of days until the next strictly warmer day for every position. Write zero wherever no warmer day follows. Equal temperatures do not count. For example, [12, 12, 14] gives [2, 1, 0]. Aim for linear time.

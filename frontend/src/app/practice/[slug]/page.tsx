@@ -89,9 +89,10 @@ function Workspace({ slug }: { slug: string }) {
 
     const passed = result.report.results.filter((r) => r.passed).length;
     const total = problem.tests.length;
-    if (passed === total && !solved) void celebrateMastery();
+
     try {
       const saved = await practiceService.submit(problem.slug, { code, passed, total });
+      if (saved.solved && !solved) void celebrateMastery();
       setSolved(saved.solved);
       setSaveError(null);
     } catch (err) {
@@ -141,6 +142,9 @@ function Workspace({ slug }: { slug: string }) {
           <h1 id="problem-title" className="mt-3 font-display text-3xl text-white sm:text-4xl">
             {problem.title}
           </h1>
+          <p className="mt-3 text-xs text-slate-400">{problem.verification_enabled
+            ? "Your code is re-run on a separate worker before progress is saved. Only verified runs count."
+            : "Personal practice only. Results come from your browser and are not verified grades."}</p>
           <LessonMarkdown markdown={problem.statement} compact className="mt-4" />
 
           {problem.related_topic && (

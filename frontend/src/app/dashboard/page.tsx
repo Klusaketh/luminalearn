@@ -6,6 +6,8 @@ import Link from "next/link";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { onboardingService, LearnerProfile } from "@/services/onboardingService";
+import Classrooms from "@/components/Classrooms";
+import { ReviewPlan } from "@/components/ReviewPlan";
 import { quizService, type TopicMasterySummary } from "@/services/quizService";
 import { KnowledgeRadar } from "@/components/quiz/KnowledgeRadar";
 import {
@@ -114,6 +116,8 @@ export default function StudentDashboardPage() {
           )}
 
           {/* Error State */}
+          <ReviewPlan items={masteries} />
+          <Classrooms />
           {!isLoading && errorMessage && (
             <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">

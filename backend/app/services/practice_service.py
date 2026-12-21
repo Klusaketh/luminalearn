@@ -16,8 +16,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.content import Course, Module, Subject, Topic
 from app.models.practice import PracticeSubmission
+from app.services.practice_judge import evaluate
 
 # backend/app/services -> repository root (also /srv in the Docker image, where content/ is copied).
 PRACTICE_ROOT = Path(__file__).resolve().parents[3] / "content" / "practice"
@@ -91,6 +93,7 @@ async def _progress(db: AsyncSession, user_id: uuid.UUID) -> dict[str, dict[str,
             func.max(cast(PracticeSubmission.solved, Integer)),
         )
         .where(PracticeSubmission.user_id == user_id)
+        .where(PracticeSubmission.verified.is_(True) if settings.PRACTICE_RUNNER_URL else True)
         .group_by(PracticeSubmission.problem_slug)
     )
     return {slug: {"attempts": n, "best_passed": best or 0, "solved": bool(solved)} for slug, n, best, solved in rows.all()}
@@ -136,6 +139,7 @@ async def problem_detail(db: AsyncSession, user_id: uuid.UUID, slug: str) -> dic
     return {
         **_summary(problem, progress),
         "statement": problem.statement,
+        "verification_enabled": bool(settings.PRACTICE_RUNNER_URL),
         "starter_code": problem.starter_code,
         "function_name": problem.function_name,
         "compare": problem.compare,
@@ -151,7 +155,10 @@ async def record_submission(db: AsyncSession, user_id: uuid.UUID, slug: str, cod
     problem = get_problem(slug)
     if total != len(problem.tests) or passed > total:
         raise HTTPException(status_code=422, detail="RESULT_DOES_NOT_MATCH_PROBLEM")
-    db.add(PracticeSubmission(user_id=user_id, problem_slug=slug, code=code, passed=passed, total=total, solved=passed == total))
+    verified = bool(settings.PRACTICE_RUNNER_URL)
+    if verified:
+        passed = await evaluate(problem, code)
+    db.add(PracticeSubmission(verified=verified, user_id=user_id, problem_slug=slug, code=code, passed=passed, total=total, solved=passed == total))
     await db.commit()
     progress = (await _progress(db, user_id))[slug]
     return {"solved": progress["solved"], "attempts": progress["attempts"], "best_passed": progress["best_passed"], "total": total}

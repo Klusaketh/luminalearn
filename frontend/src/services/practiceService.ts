@@ -19,6 +19,7 @@ export interface PracticeTestCase {
 
 export interface PracticeProblemDetail extends PracticeProblemSummary {
   statement: string;
+  verification_enabled: boolean;
   starter_code: string;
   function_name: string;
   compare: "exact" | "unordered";

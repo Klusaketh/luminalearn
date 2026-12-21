@@ -1,0 +1,1 @@
+A teacher receives a chronological list of pairs, each containing a student ID string and an integer score. Return a dictionary mapping each ID to its **latest** score, even if an earlier score was higher. For example, A scoring 90 and then 40 should map to 40.

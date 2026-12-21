@@ -11,8 +11,8 @@ class PracticeSubmission(Base):
     """
     One run of a learner's code against a coding-practice problem.
 
-    The code runs in the learner's browser (Pyodide), so `passed` and `total` are reported by the
-    client. They drive progress display only; nothing security-sensitive depends on them.
+    Browser-only records are personal progress. A verified record uses counts
+    recomputed from a separate execution worker's output.
     """
 
     __tablename__ = "practice_submissions"
@@ -25,6 +25,7 @@ class PracticeSubmission(Base):
     problem_slug: Mapped[str] = mapped_column(String(100), nullable=False)
     passed: Mapped[int] = mapped_column(Integer, nullable=False)
     total: Mapped[int] = mapped_column(Integer, nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     solved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     code: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

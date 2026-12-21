@@ -525,3 +525,17 @@ async def get_lesson(
         lesson_type=lesson.lesson_type,
         navigation=lesson_navigation(tree, lesson.id) if tree else None,
     )
+
+
+@router.post("/topics/{topic_id}/guide")
+async def topic_guide(topic_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    """Short, explicitly provisional study notes for an unpublished topic."""
+    from app.models.content import Topic
+    from app.services.topic_guide import generate_guide
+
+    topic = await db.get(Topic, topic_id)
+    if not topic:
+        raise HTTPException(404, "Topic not found.")
+    if await content_repository.get_lessons_by_topic_id(db, topic_id=topic_id):
+        raise HTTPException(409, "A published lesson is available. Refresh this topic.")
+    return {"guide": await generate_guide(topic_id, topic.title, topic.summary or "")}
