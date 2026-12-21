@@ -10,7 +10,7 @@ import json
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -36,101 +36,13 @@ from app.schemas.quiz import (
     TopicMasterySummary,
 )
 from app.services.ai_runtime import gemini_gateway
+from app.services.offline_quiz import distribute_answers, offline_questions
 from ml.models.knowledge_tracer import BayesianKnowledgeTracer, BKTParameters
 from ml.models.retention_forecaster import RetentionForecaster
 
 logger = logging.getLogger("luminalearn.quiz_service")
 
 _BLOOMS_LEVELS = {"remembering", "understanding", "applying", "analyzing", "evaluating", "creating"}
-
-
-# ------------------------------------------------------------------------------
-# CURATED MATH & STEM FALLBACK BENCHMARKS (Deterministic Offline Resilience)
-# ------------------------------------------------------------------------------
-CURATED_BENCHMARKS: dict[str, list[dict[str, Any]]] = {
-    "mathematics": [
-        {
-            "prompt": "Evaluate the definite integral: $\\int_{0}^{2} (3x^2 - 2x + 1)\\,dx$.",
-            "options": ["$4$", "$6$", "$8$", "$10$"],
-            "correct_answer": "$6$",
-            "explanation": "Integrating term-by-term: $\\int 3x^2\\,dx = x^3$, $\\int -2x\\,dx = -x^2$, and $\\int 1\\,dx = x$. Evaluating $F(2) = 2^3 - 2^2 + 2 = 8 - 4 + 2 = 6$. $F(0) = 0$. Result is $6 - 0 = 6$.",
-            "blooms_level": "applying",
-            "irt_difficulty": 0.2,
-            "irt_discrimination": 1.1,
-            "misconception_map": {
-                "$4$": "Subtracted linear term incorrectly or dropped constant term integration.",
-                "$8$": "Computed only $2^3 = 8$ and omitted subsequent polynomial terms.",
-                "$10$": "Added all values without subtracting $-x^2$."
-            }
-        },
-        {
-            "prompt": "Let matrix $A = \\begin{pmatrix} 2 & 1 \\\\ 1 & 2 \\end{pmatrix}$. What are the eigenvalues $\\lambda$ of matrix $A$?",
-            "options": ["$\\lambda = 1, 3$", "$\\lambda = 0, 4$", "$\\lambda = -1, 3$", "$\\lambda = 2, 2$"],
-            "correct_answer": "$\\lambda = 1, 3$",
-            "explanation": "Characteristic equation is $\\det(A - \\lambda I) = (2-\\lambda)^2 - 1 = \\lambda^2 - 4\\lambda + 3 = 0$. Factoring gives $(\\lambda - 1)(\\lambda - 3) = 0$, so $\\lambda = 1, 3$.",
-            "blooms_level": "analyzing",
-            "irt_difficulty": 0.5,
-            "irt_discrimination": 1.3,
-            "misconception_map": {
-                "$\\lambda = 2, 2$": "Assumed diagonal entries are eigenvalues without computing the determinant for non-diagonal matrix.",
-                "$\\lambda = 0, 4$": "Miscalculated the constant determinant term.",
-                "$\\lambda = -1, 3$": "Sign error when factoring the quadratic polynomial."
-            }
-        },
-        {
-            "prompt": "According to Bayes' Theorem, if event $A$ has prior $P(A) = 0.2$, $P(B|A) = 0.8$, and $P(B|\\neg A) = 0.1$, what is the posterior $P(A|B)$?",
-            "options": ["$0.50$", "$0.67$", "$0.80$", "$0.33$"],
-            "correct_answer": "$0.67$",
-            "explanation": "$P(B) = P(B|A)P(A) + P(B|\\neg A)P(\\neg A) = (0.8)(0.2) + (0.1)(0.8) = 0.16 + 0.08 = 0.24$. Then $P(A|B) = \\frac{0.16}{0.24} = \\frac{2}{3} \\approx 0.67$.",
-            "blooms_level": "evaluating",
-            "irt_difficulty": 0.7,
-            "irt_discrimination": 1.4,
-            "misconception_map": {
-                "$0.50$": "Averaged conditional likelihoods without accounting for prior weighting.",
-                "$0.80$": "Confused $P(A|B)$ with $P(B|A)$ (base-rate fallacy).",
-                "$0.33$": "Omitted prior probability $P(A)$ from the numerator."
-            }
-        },
-        {
-            "prompt": "What is the derivative of $f(x) = e^{x} \\sin(x)$ with respect to $x$?",
-            "options": [
-                "$e^x \\cos(x)$",
-                "$e^x (\\sin(x) + \\cos(x))$",
-                "$e^x (\\sin(x) - \\cos(x))$",
-                "$e^x \\sin(x) \\cos(x)$"
-            ],
-            "correct_answer": "$e^x (\\sin(x) + \\cos(x))$",
-            "explanation": "Applying the Product Rule $\\frac{d}{dx}[uv] = u'v + uv'$: $\\frac{d}{dx}[e^x] = e^x$ and $\\frac{d}{dx}[\\sin(x)] = \\cos(x)$. Factoring $e^x$ yields $e^x(\\sin(x) + \\cos(x))$.",
-            "blooms_level": "understanding",
-            "irt_difficulty": -0.2,
-            "irt_discrimination": 1.0,
-            "misconception_map": {
-                "$e^x \\cos(x)$": "Differentiated only the trigonometric term, violating the Product Rule.",
-                "$e^x (\\sin(x) - \\cos(x))$": "Sign error on derivative of sine (confusing with cosine derivative).",
-                "$e^x \\sin(x) \\cos(x)$": "Multiplied derivatives instead of applying additive product rule."
-            }
-        },
-        {
-            "prompt": "In linear algebra, a set of vectors $\\{\\mathbf{v}_1, \\mathbf{v}_2, \\dots, \\mathbf{v}_k\\}$ is linearly independent if and only if:",
-            "options": [
-                "$c_1\\mathbf{v}_1 + \\dots + c_k\\mathbf{v}_k = \\mathbf{0}$ has only the trivial solution $c_1 = \\dots = c_k = 0$.",
-                "At least one vector is a scalar multiple of another.",
-                "The determinant of any matrix formed by these vectors is always zero.",
-                "The dot product between every pair of vectors is zero."
-            ],
-            "correct_answer": "$c_1\\mathbf{v}_1 + \\dots + c_k\\mathbf{v}_k = \\mathbf{0}$ has only the trivial solution $c_1 = \\dots = c_k = 0$.",
-            "explanation": "By definition, vectors are linearly independent if no vector in the set can be represented as a linear combination of the others, meaning the zero vector can only be formed by all zero scalars.",
-            "blooms_level": "remembering",
-            "irt_difficulty": -0.5,
-            "irt_discrimination": 0.9,
-            "misconception_map": {
-                "The dot product between every pair of vectors is zero.": "Confused linear independence with orthogonality.",
-                "At least one vector is a scalar multiple of another.": "This describes linear dependence, the exact opposite.",
-                "The determinant of any matrix formed by these vectors is always zero.": "A zero determinant signifies linear dependence in square matrices."
-            }
-        }
-    ]
-}
 
 
 class QuizService:
@@ -152,12 +64,15 @@ class QuizService:
         """
         # Validate or resolve topic
         topic_title = request.topic.strip()
+        if len(topic_title) < 2:
+            raise HTTPException(422, "Choose a topic.")
         topic_id = request.topic_id
 
         if topic_id:
             db_topic = await db.get(Topic, topic_id)
-            if db_topic:
-                topic_title = db_topic.title
+            if not db_topic:
+                raise HTTPException(404, "Topic not found.")
+            topic_title = db_topic.title
 
         # Determine current student mastery on this topic
         initial_mastery = await self.get_latest_mastery(db, user_id, topic_title)
@@ -380,11 +295,13 @@ class QuizService:
                 misconception_map=question.misconception_map
             )
         else:
-            is_correct = (selected.lower() == correct.lower())
+            if selected not in question.options:
+                raise HTTPException(422, "Choose one of the supplied answers.")
+            is_correct = selected == correct
             detected_misconception = None
             if not is_correct and question.misconception_map:
                 for opt_key, reason in question.misconception_map.items():
-                    if selected.lower() == opt_key.lower():
+                    if selected == opt_key:
                         detected_misconception = reason
                         break
                 if not detected_misconception:
@@ -599,6 +516,11 @@ class QuizService:
                 correct_attempts=r.correct_attempts,
                 streak=r.streak,
                 last_attempt_at=r.last_attempt_at,
+                next_review_at=(
+                    r.last_attempt_at.replace(tzinfo=r.last_attempt_at.tzinfo or timezone.utc)
+                    + timedelta(days=self.forecaster.review_schedule(r.current_mastery)[0])
+                    if r.last_attempt_at else None
+                ),
             )
             for r in records
         ]
@@ -742,11 +664,12 @@ class QuizService:
         if gemini_gateway.enabled:
             try:
                 generated = await self._call_gemini_api(topic, difficulty, count, current_mastery, grounded_context)
+                generated = list({" ".join(q["prompt"].casefold().split()): q for q in generated}.values())
                 if len(generated) >= count:
                     for item in generated:
                         if not item.get("source_reference"):
                             item["source_reference"] = source_ref
-                    return generated[:count]
+                    return distribute_answers(generated[:count])
                 logger.warning("Gemini returned %s valid questions (needed %s); using curated benchmarks.", len(generated), count)
             except (LLMUnavailableError, ValueError, TypeError) as exc:
                 logger.warning("Gemini generation unavailable (%s). Activating resilient benchmark fallback.", exc)
@@ -839,7 +762,7 @@ Return a JSON array only, matching this exact schema:
         if not isinstance(options, list) or not all(isinstance(o, str) and o.strip() for o in options):
             return None
         unique_options = list(dict.fromkeys(o.strip() for o in options))
-        if len(unique_options) < 2 or answer.strip() not in unique_options:
+        if any(len(o) > 500 for o in unique_options) or len(unique_options) < 2 or answer.strip() not in unique_options:
             return None
         explanation = item.get("explanation")
         blooms = str(item.get("blooms_level", "understanding")).strip().lower()
@@ -861,110 +784,7 @@ Return a JSON array only, matching this exact schema:
         }
 
     def _get_curated_fallback_questions(self, topic: str, count: int) -> list[dict[str, Any]]:
-        """Returns deterministic, pedagogically sound questions when offline or API is unavailable."""
-        topic_lower = topic.lower()
-
-        # Check if topic aligns with mathematics benchmarks
-        if any(kw in topic_lower for kw in ["math", "calculus", "algebra", "integral", "matrix", "bayes", "probability"]):
-            pool = CURATED_BENCHMARKS["mathematics"]
-        else:
-            # Universal STEM / Computer Science benchmark fallback
-            pool = [
-                {
-                    "prompt": f"In the study of {topic}, which of the following best characterizes the primary foundational principle?",
-                    "options": [
-                        "Decomposition of complex structures into verifiable sub-components.",
-                        "Random heuristic search without deterministic guarantees.",
-                        "Direct manipulation of binary registers without abstractions.",
-                        "Elimination of all time-complexity trade-offs."
-                    ],
-                    "correct_answer": "Decomposition of complex structures into verifiable sub-components.",
-                    "explanation": f"Foundational mastery of {topic} relies on systematic abstraction and formal decomposition into testable, modular components.",
-                    "blooms_level": "understanding",
-                    "irt_difficulty": -0.1,
-                    "irt_discrimination": 1.0,
-                    "misconception_map": {
-                        "Random heuristic search without deterministic guarantees.": "Confuses empirical trial-and-error with formal principles.",
-                        "Direct manipulation of binary registers without abstractions.": "Overly focuses on low-level implementation rather than core models."
-                    }
-                },
-                {
-                    "prompt": f"When analyzing the efficiency bounds in {topic}, what metric is typically utilized to evaluate worst-case algorithmic complexity?",
-                    "options": [
-                        "Big-O notation $\\mathcal{O}(f(n))$ asymptotic upper bound.",
-                        "Wall-clock runtime on a specific physical processor in milliseconds.",
-                        "Lines of source code required to implement the algorithm.",
-                        "Total number of floating-point operations divided by clock speed."
-                    ],
-                    "correct_answer": "Big-O notation $\\mathcal{O}(f(n))$ asymptotic upper bound.",
-                    "explanation": "Asymptotic Big-O notation measures the mathematical growth rate of resource requirements independent of specific hardware.",
-                    "blooms_level": "remembering",
-                    "irt_difficulty": -0.3,
-                    "irt_discrimination": 1.1,
-                    "misconception_map": {
-                        "Wall-clock runtime on a specific physical processor in milliseconds.": "Wall-clock time is hardware-dependent and non-deterministic."
-                    }
-                },
-                {
-                    "prompt": f"Which design pattern or methodology is most effective in {topic} for preventing unintended side-effects across asynchronous execution boundaries?",
-                    "options": [
-                        "Immutable data structures and stateless functional transformations.",
-                        "Global shared mutable memory without lock contention boundaries.",
-                        "Unbounded polling loops checking boolean flags.",
-                        "Catching all exceptions and suppressing diagnostic logging."
-                    ],
-                    "correct_answer": "Immutable data structures and stateless functional transformations.",
-                    "explanation": "Immutability guarantees thread safety and prevents race conditions across asynchronous boundaries.",
-                    "blooms_level": "analyzing",
-                    "irt_difficulty": 0.4,
-                    "irt_discrimination": 1.2,
-                    "misconception_map": {
-                        "Global shared mutable memory without lock contention boundaries.": "Causes severe concurrency race conditions.",
-                        "Catching all exceptions and suppressing diagnostic logging.": "Anti-pattern that hides catastrophic failures."
-                    }
-                },
-                {
-                    "prompt": f"Given a system modeled under {topic}, what is the consequence of violating the invariant boundary conditions?",
-                    "options": [
-                        "State corruption leading to non-deterministic failure modes.",
-                        "Automatic self-healing with zero computational overhead.",
-                        "Guaranteed constant-time performance improvement.",
-                        "Elimination of all network latency."
-                    ],
-                    "correct_answer": "State corruption leading to non-deterministic failure modes.",
-                    "explanation": "Invariants maintain integrity; violating them leads to undefined behavior and corrupted states.",
-                    "blooms_level": "evaluating",
-                    "irt_difficulty": 0.6,
-                    "irt_discrimination": 1.3,
-                    "misconception_map": {
-                        "Automatic self-healing with zero computational overhead.": "Self-healing requires explicit supervisory architecture."
-                    }
-                },
-                {
-                    "prompt": f"What is the mathematical definition of convergence in iterative algorithms for {topic}?",
-                    "options": [
-                        "The sequence of estimates satisfies $\\lim_{k \\to \\infty} \\|x^{(k+1)} - x^{(k)}\\| < \\epsilon$ for a given tolerance $\\epsilon$.",
-                        "The algorithm terminates after a fixed number of loop steps regardless of error residual.",
-                        "The parameter values oscillate indefinitely between positive and negative bounds.",
-                        "The computational complexity increases exponentially at each step."
-                    ],
-                    "correct_answer": "The sequence of estimates satisfies $\\lim_{k \\to \\infty} \\|x^{(k+1)} - x^{(k)}\\| < \\epsilon$ for a given tolerance $\\epsilon$.",
-                    "explanation": "Convergence means successive approximations grow arbitrarily close to the exact solution within a bounded tolerance.",
-                    "blooms_level": "applying",
-                    "irt_difficulty": 0.3,
-                    "irt_discrimination": 1.1,
-                    "misconception_map": {
-                        "The algorithm terminates after a fixed number of loop steps regardless of error residual.": "A step limit is an iteration cap, not mathematical convergence."
-                    }
-                }
-            ]
-
-        # Duplicate or slice to meet exact count
-        result: list[dict[str, Any]] = []
-        while len(result) < count:
-            result.extend(dict(item) for item in pool)
-        return result[:count]
+        return distribute_answers(offline_questions(topic, count))
 
 
-# Global Instantiated Quiz Service Singleton
 quiz_service = QuizService()

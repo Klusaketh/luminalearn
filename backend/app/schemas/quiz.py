@@ -119,6 +119,7 @@ class TopicMasterySummary(BaseModel):
     correct_attempts: int
     streak: int
     last_attempt_at: datetime | None
+    next_review_at: datetime | None = None
 
 
 class QuizHistoryItem(BaseModel):

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { TopicGuide } from "@/components/subjects/TopicGuide";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, BookOpenCheck, ChevronRight, Clock, RefreshCw } from "lucide-react";
@@ -107,7 +108,7 @@ export default function TopicDetailPage() {
               {topic.lessons.length === 1 ? "Lesson" : "Lessons"}
             </h2>
             {topic.lessons.length === 0 ? (
-              <p className="mt-3 rounded-2xl border border-white/[0.08] p-5 text-slate-400">This topic does not have a published lesson yet.</p>
+              <TopicGuide key={topic.id} id={topic.id} title={topic.title} />
             ) : (
               <ul className="mt-3 space-y-3">
                 {topic.lessons.map((lesson) => (

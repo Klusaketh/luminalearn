@@ -1,0 +1,120 @@
+{
+  "title": "Shortest Campus Route",
+  "difficulty": "Medium",
+  "order": 15,
+  "tags": [
+    "Graphs"
+  ],
+  "related_topic": "graph-representations",
+  "function": "campus_route",
+  "compare": "exact",
+  "hints": [
+    "Which buildings are one step away?",
+    "Process reachable buildings in layers using a queue. Mark each building when enqueuing it.",
+    "Imagine a ripple spreading outward along every walkway at the same speed."
+  ],
+  "tests": [
+    {
+      "args": [
+        1,
+        [],
+        0,
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        2,
+        [],
+        0,
+        1
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        3,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        2,
+        0
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        4,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        0,
+        3
+      ],
+      "expected": 2
+    },
+    {
+      "args": [
+        4,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            0
+          ]
+        ],
+        0,
+        3
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        2,
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        0,
+        1
+      ],
+      "expected": 1
+    }
+  ]
+}

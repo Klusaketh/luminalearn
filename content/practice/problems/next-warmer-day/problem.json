@@ -1,0 +1,94 @@
+{
+  "title": "Next Warmer Day",
+  "difficulty": "Medium",
+  "order": 14,
+  "tags": [
+    "Stack"
+  ],
+  "related_topic": "monotonic-stacks",
+  "function": "warmer_days",
+  "compare": "exact",
+  "hints": [
+    "Which days are still waiting for a warmer temperature?",
+    "Keep unresolved indices on a stack. Resolve colder readings from its top.",
+    "Like closing open brackets, the most recent unresolved day gets checked first."
+  ],
+  "tests": [
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          12,
+          12,
+          14
+        ]
+      ],
+      "expected": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          -2,
+          -4,
+          -3,
+          1
+        ]
+      ],
+      "expected": [
+        3,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          2,
+          5,
+          4,
+          6
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        1,
+        0
+      ]
+    }
+  ]
+}

@@ -74,6 +74,7 @@ export interface TopicMasterySummary {
   total_attempts: number;
   correct_attempts: number;
   streak: number;
+  next_review_at?: string | null;
   last_attempt_at: string | null;
 }
 

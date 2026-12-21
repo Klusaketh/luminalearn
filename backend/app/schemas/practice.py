@@ -30,6 +30,7 @@ class PracticeProblemSummary(BaseModel):
 class PracticeProblemDetail(PracticeProblemSummary):
     """Everything the browser needs to run the problem. The reference solution is never included."""
     statement: str
+    verification_enabled: bool = False
     starter_code: str
     function_name: str
     compare: Literal["exact", "unordered"]

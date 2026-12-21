@@ -13,6 +13,8 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+    PRACTICE_RUNNER_URL: str = ""
+
     # Project Information
     PROJECT_NAME: str = "LuminaLearn AI"
     PROJECT_CODENAME: str = "Project Aurora"

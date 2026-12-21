@@ -19,8 +19,8 @@ LuminaLearn AI is an adaptive learning platform built around a **Socratic AI tut
 | **Code diagnostics** | Pasted Python code is analysed with the `ast` module (missing base cases, repeated subproblems, complexity) and the tutor responds with guiding questions. |
 | **Adaptive quizzes** | Questions are calibrated with IRT (2PL). Wrong answers are diagnosed as specific misconceptions, mastery updates live with BKT, and a retention forecast schedules spaced reviews. |
 | **Voice** | Talk to the tutor and hear replies (Gemini speech-to-text and text-to-speech over a WebSocket). |
-| **Coding practice** | 12 interview-style Python problems with a real code editor. Code runs **in the learner's browser** (Pyodide/WebAssembly), never on the server, with a time limit for endless loops. Each problem has tests, a three-step hint ladder and an "Ask the tutor" button that sends the code and first failing test to the Socratic tutor. Progress is saved per learner. See [`content/practice/README.md`](content/practice/README.md). |
-| **Curriculum** | 4 disciplines, 22 subjects, 279 topics, with fully written lessons (theory, worked examples, common mistakes, practice questions). Coverage is tracked in [`docs/SUBJECTS_COVERAGE.md`](docs/SUBJECTS_COVERAGE.md). |
+| **Coding practice** | 15 interview-style Python problems with a real code editor. The browser runs Pyodide with a timeout. A private execution worker can independently verify saved runs. Each problem has tests, a three-step hint ladder and an "Ask the tutor" button that sends the code and first failing test to the Socratic tutor. Progress is saved per learner. See [`content/practice/README.md`](content/practice/README.md). |
+| **Curriculum** | 4 disciplines, 22 subjects, 279 topics, with 66 fully written lessons (theory, worked examples, common mistakes, practice questions). Coverage is tracked in [`docs/SUBJECTS_COVERAGE.md`](docs/SUBJECTS_COVERAGE.md). |
 | **Accounts & security** | Email OTP verification, Google sign-in, Argon2id password hashing, short-lived JWT sessions, role-based access, per-learner rate limits. |
 | **Keeps working offline** | Every AI specialist has a deterministic offline engine, so tutoring continues with no API key or when every Gemini model is unavailable. |
 
@@ -131,3 +131,11 @@ Production needs `GEMINI_API_KEY` for live AI, and SMTP settings so sign-up emai
 ## 📄 License
 
 Proprietary. © LuminaLearn AI Development Team. All rights reserved.
+
+## Classroom and learning updates
+
+- Teachers create a named plan at `/dashboard/teacher` and share its private invitation code. Students join or leave at `/dashboard`. A teacher sees enrolled names and correct answers out of attempts for matching topics after enrollment, including independent quizzes. Leaving removes the student from that report.
+- The student dashboard shows the next three review dates at a target retention of 80%. Each submitted answer refreshes the schedule.
+- Offline quizzes support the four presets, SQL JOINs, Python Lists and Lists, Dictionaries & Comprehensions. Offline banks use a fixed range of difficulty. Unsupported subjects return a clear message without recording a quiz.
+- An unpublished topic offers an optional AI study guide when Gemini is available. Generated notes are cached in memory and kept separate from the published curriculum.
+- Startup adds classroom and enrollment tables and a verification flag on practice submissions. Sync the new collections lesson with `python scripts/seed_academic_content.py` on persistent installations.
